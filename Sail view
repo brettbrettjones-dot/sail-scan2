@@ -1,0 +1,112 @@
+from fastapi import FastAPI, UploadFile, Form
+from fastapi.middleware.cors import CORSMiddleware
+import cv2, numpy as np
+
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.post("/scan")
+async def scan_sail(
+    file: UploadFile,
+    tack: str = Form(...),
+    stripe_color: str = Form(...)
+):
+    image = cv2.imdecode(
+        np.frombuffer(await file.read(), np.uint8),
+        cv2.IMREAD_COLOR
+    )
+
+    # 🔧 Replace with real scan pipeline later
+    return [
+        {"height": 87.5, "camber": -8.6, "draft": 40.7, "deltaP": 82, "stallRisk": "Low"},
+        {"height": 75.0, "camber": -10.4, "draft": 40.3, "deltaP": 101, "stallRisk": "Moderate"},
+        {"height": 50.0, "camber": -11.3, "draft": 40.0, "deltaP": 118, "stallRisk": "High"},
+        {"height": 25.0, "camber": -8.9, "draft": 41.2, "deltaP": 69, "stallRisk": "Low"}
+    ]fastapi
+uvicorn
+opencv-python-headless
+numpy
+python-multipart<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sail Scan</title>
+<style>
+body { font-family: system-ui; padding: 1em; }
+button, select { font-size: 16px; margin-top: 8px; }
+table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+td, th { border-bottom: 1px solid #ccc; padding: 6px; }
+</style>
+</head>
+<body>
+
+<h2>Sail Scan</h2>
+
+<input type="file" accept="image/*" capture="environment" id="image">
+
+<label>Tack</label>
+<select id="tack">
+  <option>Port</option>
+  <option>Starboard</option>
+</select>
+
+<label>Stripe colour</label>
+<select id="color">
+  <option>Green</option>
+  <option>White</option>
+  <option>Blue</option>
+</select>
+
+<br><br>
+<button onclick="scan()">Scan Sail</button>
+
+<table id="results"></table>
+
+<script>
+async function scan() {
+  const img = document.getElementById("image").files[0];
+  if (!img) return alert("Select an image");
+
+  const fd = new FormData();
+  fd.append("file", img);
+  fd.append("tack", document.getElementById("tack").value);
+  fd.append("stripe_color", document.getElementById("color").value);
+
+  const res = await fetch("/scan", { method: "POST", body: fd });
+  const data = await res.json();
+
+  let html = `<tr>
+    <th>Height</th><th>Camber</th><th>Draft</th><th>ΔP</th><th>Risk</th>
+  </tr>`;
+
+  data.forEach(s => {
+    html += `<tr>
+      <td>${s.height}%</td>
+      <td>${s.camber}</td>
+      <td>${s.draft}</td>
+      <td>${s.deltaP} Pa</td>
+      <td>${s.stallRisk}</td>
+    </tr>`;
+  });
+
+  document.getElementById("results").innerHTML = html;
+}
+</script>
+
+</body>
+</html>FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "10000"]
